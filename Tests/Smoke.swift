@@ -122,9 +122,11 @@ enum Smoke {
         }
         let id = screen.displayID
         try output.start(on: screen)
-        try expect(CGShieldingWindowID(id) != 0 && CGShieldingWindowID(primary.displayID) == 0, "遮罩位置错误")
+        try expect(CGShieldingWindowID(id) == 0 && CGShieldingWindowID(primary.displayID) == 0, "专用显示占用了系统锁屏所需的屏幕")
         try expect(output.window?.screen?.displayID == id && output.window?.frame == screen.frame, "窗口未覆盖副屏")
         try expect(output.window?.canBecomeKey == false, "副屏可以接收焦点")
+        try expect(output.window?.level == .popUpMenu && output.window?.canBecomeVisibleWithoutLogin == false,
+                   "仪表盘应只在已登录的桌面会话中置顶")
         if let original = CGEvent(source: nil)?.location {
             defer { CGWarpMouseCursorPosition(original) }
             let external = CGDisplayBounds(id)
@@ -253,6 +255,14 @@ enum Smoke {
             try expect(matches && CGDisplayCopyDisplayMode(id)?.ioDisplayModeID == initialMode, "切换画布或保持原输出模式失败")
         }
         print("\(screen.localizedName) canvas auto \(physicalSize.label), manual switch and system mode: PASS")
+        first.canvasOverride = CanvasSize(1024, 768)
+        first.suspend()
+        first.screensChanged()
+        try expect(first.display.window == nil && defaults.bool(forKey: "enabled"), "锁定时应暂停窗口并保留启用偏好")
+        first.resume()
+        try expect(first.display.screenUUID == screen.stableID && first.display.window?.isVisible == true
+                   && first.canvasOverride == CanvasSize(1024, 768) && CGShieldingWindowID(id) == 0,
+                   "恢复后应在原副屏重建窗口、沿用画布且允许再次锁屏")
         first.shutdown()
         let restored = Monitor(defaults: defaults)
         defer { restored.disable(); restored.shutdown() }
@@ -276,6 +286,6 @@ enum Smoke {
         }
         restored.disable()
         try expect(!restored.enabled && CGShieldingWindowID(id) == 0, "主屏设置未能释放副屏")
-        print("External capture, shielding, pointer exclusion, two themes, window sorting, filters, persistence and release: PASS")
+        print("Non-capturing output, suspend/resume, pointer exclusion, two themes, window sorting, filters, persistence and release: PASS")
     }
 }

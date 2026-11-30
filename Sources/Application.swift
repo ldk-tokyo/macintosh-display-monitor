@@ -28,9 +28,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         nc.addObserver(self, selector: #selector(screensChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
         let workspace = NSWorkspace.shared.notificationCenter
         workspace.addObserver(self, selector: #selector(sleeping), name: NSWorkspace.willSleepNotification, object: nil)
-        workspace.addObserver(self, selector: #selector(sleeping), name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(sessionInactive), name: NSWorkspace.sessionDidResignActiveNotification, object: nil)
         workspace.addObserver(self, selector: #selector(woke), name: NSWorkspace.didWakeNotification, object: nil)
-        workspace.addObserver(self, selector: #selector(woke), name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(sessionActive), name: NSWorkspace.sessionDidBecomeActiveNotification, object: nil)
+        let distributed = DistributedNotificationCenter.default()
+        distributed.addObserver(self, selector: #selector(locked), name: .init("com.apple.screenIsLocked"), object: nil, suspensionBehavior: .deliverImmediately)
+        distributed.addObserver(self, selector: #selector(unlocked), name: .init("com.apple.screenIsUnlocked"), object: nil, suspensionBehavior: .deliverImmediately)
+        if let session = CGSessionCopyCurrentDictionary() as? [String: Any] {
+            if session["CGSSessionScreenIsLocked"] as? Bool == true { locked() }
+            if session[kCGSessionOnConsoleKey as String] as? Bool == false { sessionInactive() }
+        }
         let event = NSAppleEventManager.shared().currentAppleEvent
         let launchReason = event?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue
         if launchReason != OSType(keyAELaunchedAsLogInItem) { openSettings() }
@@ -58,15 +65,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     @objc private func stopDisplay() { monitor.disable() }
     @objc private func quit() { NSApp.terminate(nil) }
-    private var activeSession = true
-    @objc private func sleeping() { activeSession = false; monitor.suspend() }
-    @objc private func woke() {
-        activeSession = true
-        screensChanged()
+    private enum PauseReason { case sleep, inactiveSession, screenLock }
+    private var pauses = Set<PauseReason>()
+    private func pause(for reason: PauseReason) {
+        if pauses.insert(reason).inserted && pauses.count == 1 { monitor.suspend() }
+    }
+    private func resume(after reason: PauseReason) {
+        guard pauses.remove(reason) != nil, pauses.isEmpty else { return }
+        monitor.resume()
+        positionSettings()
         monitor.refreshQuotas()
     }
+    @objc private func sleeping() { pause(for: .sleep) }
+    @objc private func woke() { resume(after: .sleep) }
+    @objc private func sessionInactive() { pause(for: .inactiveSession) }
+    @objc private func sessionActive() { resume(after: .inactiveSession) }
+    @objc private func locked() { pause(for: .screenLock) }
+    @objc private func unlocked() { resume(after: .screenLock) }
     @objc private func screensChanged() {
-        if activeSession { monitor.screensChanged() }
+        if pauses.isEmpty { monitor.screensChanged() }
         positionSettings()
     }
     private func positionSettings(center: Bool = false) {

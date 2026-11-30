@@ -86,12 +86,7 @@ final class DedicatedDisplay {
         guard CGShieldingWindowID(target) == 0 else { throw SourceError("副屏已被另一个应用独占") }
         let page = Dashboard()
         try page.load()
-        guard CGDisplayCapture(target) == .success else { throw SourceError("macOS 未授予副屏独占显示") }
         id = target; screenUUID = screen.stableID
-        guard CGShieldingWindowID(target) != 0 else {
-            stop()
-            throw SourceError("系统未建立副屏独占遮罩")
-        }
         let w = OutputWindow(contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
         w.isReleasedWhenClosed = false
         w.backgroundColor = .black
@@ -99,7 +94,10 @@ final class DedicatedDisplay {
         w.hasShadow = false
         w.isMovable = false
         w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        w.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()) + 1)
+        // Stay above the desktop and Dock in the user session. Capturing the
+        // display makes loginwindow reject native lock-screen requests.
+        w.level = .popUpMenu
+        w.canBecomeVisibleWithoutLogin = false
         w.contentView = page.view
         w.setFrame(screen.frame, display: true)
         window = w; dashboard = page
@@ -130,7 +128,6 @@ final class DedicatedDisplay {
         pointerTimer?.invalidate(); pointerTimer = nil
         dashboard?.failed = nil
         window?.orderOut(nil); window?.close(); window = nil; dashboard = nil
-        if let id { CGDisplayRelease(id) }
         id = nil; screenUUID = nil; lastAllowed = nil
     }
     deinit { stop() }

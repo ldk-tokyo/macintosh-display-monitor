@@ -37,6 +37,7 @@ final class Monitor: ObservableObject {
     private var sampleTimer: Timer?
     private var quotaTimer: Timer?
     private var restoreTimer: Timer?
+    private var displaySuspended = false
     private var activeReads = Set<String>()
     private var results = ["Codex": QuotaResult.waiting("Codex"), "Claude Code": QuotaResult.waiting("Claude Code")]
     @Published private(set) var metrics = Metrics()
@@ -110,7 +111,7 @@ final class Monitor: ObservableObject {
     private func reconcile(manual: Bool = false) {
         restoreTimer?.invalidate()
         restoreTimer = nil
-        guard enabled else { return }
+        guard enabled, !displaySuspended else { return }
         guard let screen = NSScreen.screens.first(where: { $0.stableID == selected && $0.eligible }) else {
             display.stop()
             displayStatus = "等待所选副屏连接并进入扩展模式"
@@ -129,7 +130,7 @@ final class Monitor: ObservableObject {
             if manual {
                 disable(message: error.localizedDescription)
             } else {
-                // At login WindowServer can list a display before capture is ready.
+                // At login the target may still be in use by another process.
                 displayStatus = "等待恢复副屏 · " + error.localizedDescription
                 restoreTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: false) { [weak self] _ in
                     self?.screensChanged()
@@ -147,9 +148,17 @@ final class Monitor: ObservableObject {
     }
     func disable(message: String = "专用显示已关闭") {
         enabled = false; defaults.set(false, forKey: "enabled")
-        suspend(); canvasOverride = nil; displayStatus = message
+        stopOutput(); canvasOverride = nil; displayStatus = message
     }
     func suspend() {
+        displaySuspended = true
+        stopOutput()
+    }
+    func resume() {
+        displaySuspended = false
+        screensChanged()
+    }
+    private func stopOutput() {
         restoreTimer?.invalidate()
         restoreTimer = nil
         display.stop()
