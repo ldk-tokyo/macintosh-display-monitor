@@ -6,17 +6,17 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.png">
-  <img src="docs/images/dashboard-classic.png" alt="经典 Macintosh 副屏仪表盘。上方是三个指针表盘和网络吞吐量，下方按重置时间列出 Codex 与 Claude Code 的剩余额度。">
+  <img src="docs/images/dashboard-classic.png" alt="经典 Macintosh 副屏仪表盘。上方是三个指针表盘和网络吞吐量，下方分两段列出 Codex 与 Claude Code 的剩余额度，段内按重置时间排序。">
 </picture>
 
 [查看浅色原图](docs/images/dashboard-classic.png) · [查看深色原图](docs/images/dashboard-dark.png)
 
-效果图由应用的副屏页面渲染，采用 16∶9、特大字号和 0% 留白。图中使用示例数据，琥珀色行标出下一次重置。
+效果图由应用的副屏页面渲染，采用 16∶9、特大字号和 0% 留白。图中使用示例数据，琥珀色行标出下一次重置，粗线分隔两个服务。
 
 ## 安装与首次使用
 
 1. 在发布页下载文件名以 `macOS-universal.zip` 结尾的压缩包，解压后将 **副屏监视器.app** 拖入「应用程序」。
-2. 双击打开。v1.0.0 采用临时签名，未经 Apple 公证。如果 macOS 拦截首次打开，确认下载来源后，在「系统设置 → 隐私与安全性」找到本次拦截记录，选择「仍要打开」。
+2. 双击打开。应用采用临时签名，未经 Apple 公证。如果 macOS 拦截首次打开，确认下载来源后，在「系统设置 → 隐私与安全性」找到本次拦截记录，选择「仍要打开」。
 3. 将外接屏设为扩展显示，在主屏打开监视器设置，选中目标副屏、外观和显示模块，点 **启用专用显示**。
 4. 需要每天自动恢复时，打开 **登录时自动启动**。下次登录会沿用上次的副屏和显示模式。
 
@@ -47,10 +47,10 @@ Finder、Dock、菜单栏、主屏设置和副屏标题均使用同一份[表盘
 | GPU | IOKit 驱动公开的设备利用率，多 GPU 取最高值。驱动未提供时显示横杠 |
 | 内存 | Mach VM 内部页、压缩页、有线页和可清除页估算的已用物理内存 |
 | 网络 | 已启用的 en 系列接口实际字节增量，按 MB/s 显示上下行 |
-| Codex | 本机已登录的 Codex CLI，调用 app-server 的 account/rateLimits/read |
+| Codex | 本机已登录的 Codex CLI，调用 app-server 的 account/rateLimits/read。按登录 shell 的 PATH 查找，支持 npm、Homebrew 等安装方式 |
 | Claude Code | 本机已登录的 Claude Code，通过本地 /usage 命令获取订阅额度。支持常规安装路径及 Claude 桌面端捆绑的 CLI |
 
-按真实返回的窗口展示剩余百分比、重置时刻及模型专属周额度。按重置先后排序，时区跟随系统。每页行数按可用高度和字号计算，多页时每 12 秒轮换。来源不可用或窗口已过期时显示相应状态。设置中可以立即刷新。
+按真实返回的窗口展示剩余百分比、重置时刻及模型专属周额度。Codex 与 Claude Code 各占一段，以粗线分隔，段内按重置先后排序，时区跟随系统。每页行数按可用高度和字号计算，多页时每 12 秒轮换。来源不可用或窗口已过期时显示相应状态。设置中可以立即刷新。
 
 应用要求 Codex CLI 支持 account/rateLimits/read，Claude Code 支持以非交互方式执行 /usage。CLI 的权限与账号由原客户端管理。监视器不读取令牌或保存对话记录。Claude 调用关闭工具、会话保存与项目配置，仅读取零模型轮次的 /usage 报告。
 
